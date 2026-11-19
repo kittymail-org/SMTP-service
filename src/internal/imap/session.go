@@ -9,12 +9,19 @@ import (
 type IMAPSession struct {
 	*imapmemserver.UserSession
 
-	api *api.Client
+	API *api.APIClient
 
-	userID          uint
-	selectedMailbox string
+	User            *User
 }
 
-func NewIMAPSession(api *api.Client) *IMAPSession {
-	return &IMAPSession{api: api}
+func NewIMAPSession(api *api.APIClient) *IMAPSession {
+	return &IMAPSession{API: api}
+}
+
+func (s *IMAPSession) Noop() error {
+	return nil
+}
+
+func (s *IMAPSession) Close() error {
+	return nil
 }

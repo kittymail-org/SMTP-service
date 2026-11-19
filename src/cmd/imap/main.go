@@ -3,18 +3,23 @@ package main
 import (
 	"errors"
 	"io"
-	"kittymail.org/imap-smtp/internal/api"
-	"kittymail.org/imap-smtp/internal/imap"
 	"log"
+	"strings"
+
+	"kittymail.org/imap-smtp/internal/api"
+	"kittymail.org/imap-smtp/internal/env"
+	"kittymail.org/imap-smtp/internal/imap"
 )
 
 func main() {
-	api := api.NewClient("http://localhost:8081")
+	api := api.NewAPIClient(strings.TrimRight(env.Get("API_URL", "http://127.0.0.1:8081"), "/"))
 	server := imap.NewIMAPServer(api)
 
-	log.Println("IMAP server listening on :1143")
+	port := env.Get("IMAP_PORT", ":1143")
 
-	if err := server.ListenAndServe(":1143"); err != nil && !errors.Is(err, io.EOF) {
+	log.Printf("IMAP server listening on %v", port)
+
+	if err := server.ListenAndServe(port); err != nil && !errors.Is(err, io.EOF) {
 		log.Fatal(err)
 	}
 }

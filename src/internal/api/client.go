@@ -6,25 +6,24 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
-type Client struct {
+type APIClient struct {
 	BaseURL    string
 	HTTPClient *http.Client
 }
 
-func NewClient(baseURL string) *Client {
-	return &Client{
-		BaseURL: strings.TrimRight(baseURL, "/"),
+func NewAPIClient(url string) *APIClient {
+	return &APIClient{
+		BaseURL: url,
 		HTTPClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
 	}
 }
 
-func (c *Client) DoRequest(
+func (c *APIClient) DoRequest(
 	method string,
 	path string,
 	query url.Values,

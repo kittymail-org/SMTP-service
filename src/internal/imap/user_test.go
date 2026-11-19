@@ -9,90 +9,84 @@ import (
 	"kittymail.org/imap-smtp/internal/testutil"
 )
 
-func TestIMAPSuccessfulLogin(t *testing.T) {
-	type TestData struct {
+func TestIMAPLogin(t *testing.T) {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
-	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
+	}{1, "testusername", []byte("testpassword")}
 
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {testData.Name}},
+	})
 
-	client := api.NewClient(server.URL)
+	client := api.NewAPIClient(server.URL)
 
 	session := &IMAPSession{
-		api: client,
+		API: client,
 	}
 
-	err := session.Login(testData.Email, string(testData.Password))
+	err := session.Login(testData.Name, string(testData.Password))
 
 	if err != nil {
-		t.Errorf("Expected successful login, got error: %v", err)
+		t.Fatalf("Expected no error, got error: %v", err)
 	}
 
-	if session.userID != uint(testData.ID) {
-		t.Errorf("Expected user ID %d, got %d", testData.ID, session.userID)
+	if session.User.ID != uint(testData.ID) {
+		t.Fatalf("Expected user ID %d, got %d", testData.ID, session.User.ID)
 	}
 }
 
-func TestIMAPWrongEmailLogin(t *testing.T) {
-	type TestData struct {
+func TestIMAPWrongNameLogin(t *testing.T) {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
-	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
+	}{1, "testusername", []byte("testpassword")}
 
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {"wrong" + testData.Name}},
+	})
 
-	client := api.NewClient(server.URL)
+	client := api.NewAPIClient(server.URL)
 
 	session := &IMAPSession{
-		api: client,
+		API: client,
 	}
 
-	err := session.Login("wrong"+testData.Email, string(testData.Password))
+	err := session.Login("wrong"+testData.Name, string(testData.Password))
 
 	if err != imapserver.ErrAuthFailed {
-		t.Errorf("Expected failed login, got error: %v", err)
+		t.Fatalf("Expected failed login error, got error: %v", err)
 	}
 }
 
 func TestIMAPWrongPasswordLogin(t *testing.T) {
-	type TestData struct {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
-	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
+	}{1, "testusername", []byte("testpassword")}
 
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {testData.Name}},
+	})
 
-	client := api.NewClient(server.URL)
+	client := api.NewAPIClient(server.URL)
 
 	session := &IMAPSession{
-		api: client,
+		API: client,
 	}
 
-	err := session.Login(testData.Email, "wrong"+string(testData.Password))
+	err := session.Login(testData.Name, "wrong"+string(testData.Password))
 
 	if err != imapserver.ErrAuthFailed {
-		t.Errorf("Expected failed login error, got error: %v", err)
+		t.Fatalf("Expected failed login error, got error: %v", err)
 	}
 }

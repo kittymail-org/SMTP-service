@@ -7,12 +7,13 @@ import (
 
 type SMTPSession struct {
 	smtp.Session
-	api *api.Client
 
-	from string
-	to   []string
+	API *api.APIClient
+
+	From string
+	To   []string
 }
 
-func NewSMTPSession(api *api.Client) *SMTPSession {
-	return &SMTPSession{api: api}
+func NewSMTPSession(api *api.APIClient) *SMTPSession {
+	return &SMTPSession{API: api, From: "", To: []string{}}
 }

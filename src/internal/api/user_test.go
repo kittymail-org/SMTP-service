@@ -8,73 +8,79 @@ import (
 )
 
 func TestAPISuccessfulLogin(t *testing.T) {
-	type TestData struct {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
+	}{1, "testusername", []byte("testpassword")}
+
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {testData.Name}},
+	})
+
+	client := NewAPIClient(server.URL)
+
+	userID, err := client.Login(testData.Name, testData.Password)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
 	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
-
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
-
-	client := NewClient(server.URL)
-
-	userID := client.Login(testData.Email, testData.Password)
 
 	if userID != testData.ID {
-		t.Errorf("Expected user ID 1, got %d", userID)
+		t.Fatalf("Expected user ID 1, got %d", userID)
 	}
 }
 
-func TestAPIWrongEmailLogin(t *testing.T) {
-	type TestData struct {
+func TestAPIWrongNameLogin(t *testing.T) {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
+	}{1, "testusername", []byte("testpassword")}
+
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {"wrong" + testData.Name}},
+	})
+
+	client := NewAPIClient(server.URL)
+
+	userID, err := client.Login("wrong"+testData.Name, testData.Password)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
 	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
-
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
-
-	client := NewClient(server.URL)
-
-	userID := client.Login("wrong"+testData.Email, testData.Password)
 
 	if userID != -1 {
-		t.Errorf("Expected user ID -1, got %d", userID)
+		t.Fatalf("Expected user ID -1, got %d", userID)
 	}
 }
 
 func TestAPIWrongPasswordLogin(t *testing.T) {
-	type TestData struct {
+	testData := struct {
 		ID       int    `json:"id"`
-		Email    string `json:"email"`
+		Name     string `json:"name"`
 		Password []byte `json:"password"`
+	}{1, "testusername", []byte("testpassword")}
+
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/user/get",
+		Query:  map[string][]string{"Name": {testData.Name}},
+	})
+
+	client := NewAPIClient(server.URL)
+
+	userID, err := client.Login(testData.Name, append([]byte("wrong"), testData.Password...))
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
 	}
-	testData := TestData{
-		ID:       1,
-		Email:    "testusername",
-		Password: []byte("testpassword"),
-	}
-
-	server := testutil.NewTestServer(http.StatusOK, testData)
-	defer server.Close()
-
-	client := NewClient(server.URL)
-
-	userID := client.Login(testData.Email, append([]byte("wrong"), testData.Password...))
 
 	if userID != -1 {
-		t.Errorf("Expected user ID -1, got %d", userID)
+		t.Fatalf("Expected user ID -1, got %d", userID)
 	}
 }
