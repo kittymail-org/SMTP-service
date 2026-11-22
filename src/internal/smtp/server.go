@@ -1,6 +1,10 @@
 package smtp
 
 import (
+	"log"
+	"time"
+	"strconv"
+
 	"github.com/emersion/go-smtp"
 
 	"kittymail.org/imap-smtp/internal/api"
@@ -19,6 +23,7 @@ func NewSMTPServer(api *api.APIClient) *smtp.Server {
 	server.Domain = env.Get("SMTP_DOMAIN", "localhost")
 	server.MaxMessageBytes = 10 * 1024 * 1024
 	server.MaxRecipients = 50
+	server.AllowInsecureAuth = true
 
 	return server
 }

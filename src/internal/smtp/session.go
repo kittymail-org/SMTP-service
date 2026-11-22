@@ -10,6 +10,8 @@ type SMTPSession struct {
 
 	API *api.APIClient
 
+	User *User
+
 	From string
 	To   []string
 }
