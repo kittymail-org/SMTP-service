@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -70,4 +71,21 @@ func (c *APIClient) CreateMessageWithMailbox(from string, mailbox int, to []stri
 	}
 
 	return resp.UID, resp.MailboxID, nil
+}
+
+func (c *APIClient) GetScheduledMessages(limit int) ([]Message, error) {
+	var resp []Message
+	statusCode, err := c.DoRequest(http.MethodGet, "/mail/scheduled-mails/"+strconv.Itoa(limit), nil, nil, &resp)
+
+	if err != nil {
+		log.Printf("Get Scheduled Messages API request failed: %v", err)
+		return nil, err
+	}
+
+	if statusCode != http.StatusOK {
+		log.Printf("Get Scheduled Messages API returned unexpected status: %v", statusCode)
+		return nil, errors.New("Get Scheduled Messages API returned unexpected status")
+	}
+
+	return resp, nil
 }
