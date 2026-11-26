@@ -271,6 +271,83 @@ func (s *IMAPSession) Fetch(
 	return nil
 }
 
+func (s *IMAPSession) Store(w *imapserver.FetchWriter, numSet imap.NumSet, flags *imap.StoreFlags, options *imap.StoreOptions) error {
+	if s.SelectedMailbox == nil {
+		return &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "No mailbox selected",
+		}
+	}
+
+	if err := s.loadForNumSet(numSet); err != nil {
+		log.Printf("Store command failed: %v", err)
+		return err
+	}
+
+	for i := range s.messageCache {
+		msg := &s.messageCache[i]
+		seqNum := uint32(i + 1)
+
+		if !s.messageMatchesNumSet(numSet, seqNum, msg.UID) {
+			continue
+		}
+
+		var newFlags []string
+
+		switch flags.Op {
+		case imap.StoreFlagsSet:
+			for _, flag := range flags.Flags {
+				flagStr := string(flag)
+
+				if !slices.Contains(newFlags, flagStr) {
+					newFlags = append(newFlags, flagStr)
+				}
+			}
+
+		case imap.StoreFlagsAdd:
+			newFlags = append(newFlags, msg.Flags...)
+
+			for _, flag := range flags.Flags {
+				flagStr := string(flag)
+
+				if !slices.Contains(newFlags, flagStr) {
+					newFlags = append(newFlags, flagStr)
+				}
+			}
+
+		case imap.StoreFlagsDel:
+			for _, existing := range msg.Flags {
+				remove := false
+
+				for _, flag := range flags.Flags {
+					if existing == string(flag) {
+						remove = true
+						break
+					}
+				}
+
+				if !remove {
+					newFlags = append(newFlags, existing)
+				}
+			}
+		}
+
+		if err := s.API.SetMessageFlags(
+			int(msg.ID),
+			int(s.SelectedMailbox.ID),
+			newFlags,
+		); err != nil {
+			log.Printf("Failed to update flags for message %d: %v", msg.ID, err)
+			return err
+		}
+
+		msg.Flags = newFlags
+	}
+
+	return nil
+}
+
 func matchesSeqNum(sets []imap.SeqSet, seqNum uint32) bool {
 	if len(sets) == 0 {
 		return true
