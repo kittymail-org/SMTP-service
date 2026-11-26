@@ -14,7 +14,13 @@ type IMAPSession struct {
 	User            *User
 	Mailboxes       []Mailbox
 	SelectedMailbox *Mailbox
+
+	messageCache    []api.Message
+	loadedPages     map[int]bool
+	cachedMailboxID uint32
 }
+
+const messagePageSize = 30
 
 func NewIMAPSession(api *api.APIClient) *IMAPSession {
 	return &IMAPSession{API: api}
