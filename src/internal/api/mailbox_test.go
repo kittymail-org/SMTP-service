@@ -27,3 +27,25 @@ func TestAPICreateMailbox(t *testing.T) {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 }
+
+func TestAPIRenameMailbox(t *testing.T) {
+	testData := struct {
+		ID   uint   `json:"mailbox_id"`
+		Name string `json:"name"`
+	}{1, "Test"}
+
+	server := testutil.NewTestServer(t, http.StatusCreated, nil, testutil.RequestExpectation{
+		Method: http.MethodPatch,
+		Path:   "/mailbox/set-name",
+		Body:   testData,
+	})
+
+	client := NewAPIClient(server.URL)
+
+	err := client.RenameMailbox(testData.ID, testData.Name)
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+}
