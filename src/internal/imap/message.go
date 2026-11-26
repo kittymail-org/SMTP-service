@@ -2,6 +2,8 @@ package imap
 
 import (
 	"errors"
+	"io"
+	"log"
 
 	"github.com/emersion/go-imap/v2"
 	"kittymail.org/imap-smtp/internal/api"
@@ -149,4 +151,41 @@ func (s *IMAPSession) messageMatchesNumSet(
 	}
 
 	return false
+}
+
+func (s *IMAPSession) Append(mailbox string, r imap.LiteralReader, options *imap.AppendOptions) (*imap.AppendData, error) {
+	err := s.fetchUserMailboxes()
+	if err != nil {
+		return nil, err
+	}
+
+	var mailboxID uint32
+	for _, m := range s.Mailboxes {
+		if m.Name == mailbox {
+			mailboxID = m.ID
+		}
+	}
+
+	if mailboxID == 0 {
+		return nil, &imap.Error{
+			Type: imap.StatusResponseTypeNo,
+			Code: imap.ResponseCodeTryCreate,
+			Text: "Mailbox does not exist",
+		}
+	}
+
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		log.Printf("Append command failed")
+		return nil, err
+	}
+
+	UID, MailboxID, err := s.API.CreateMessageWithMailbox(s.User.Name, int(mailboxID), []string{}, raw, []string{})
+
+	if err != nil {
+		log.Printf("Append command failed")
+		return nil, err
+	}
+
+	return &imap.AppendData{UID: imap.UID(UID), UIDValidity: uint32(MailboxID)}, nil
 }
