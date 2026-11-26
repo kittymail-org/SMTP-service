@@ -89,3 +89,19 @@ func (c *APIClient) GetMailboxes(userID int) ([]Mailbox, error) {
 
 	return result, nil
 }
+
+func (c *APIClient) DeleteMailbox(mailbox uint) error {
+	statusCode, err := c.DoRequest(http.MethodDelete, "/mailbox/delete/"+strconv.Itoa(int(mailbox)), nil, nil, nil)
+
+	if err != nil {
+		log.Printf("Delete Mailbox API request failed: %v", err)
+		return err
+	}
+
+	if statusCode != http.StatusAccepted {
+		log.Printf("Delete Mailbox API returned unexpected status: %v", statusCode)
+		return errors.New("Delete Mailbox API returned unexpected status")
+	}
+
+	return nil
+}

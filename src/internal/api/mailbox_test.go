@@ -104,3 +104,20 @@ func TestAPIGetEmptyMailboxes(t *testing.T) {
 		t.Fatalf("Expected empty response %v, got %v", []Mailbox{}, mailboxes)
 	}
 }
+
+func TestAPIDeleteMailbox(t *testing.T) {
+	mailboxID := uint(1)
+
+	server := testutil.NewTestServer(t, http.StatusAccepted, nil, testutil.RequestExpectation{
+		Method: http.MethodDelete,
+		Path:   "/mailbox/delete/" + strconv.Itoa(int(mailboxID)),
+	})
+
+	client := NewAPIClient(server.URL)
+
+	err := client.DeleteMailbox(mailboxID)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+}
