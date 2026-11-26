@@ -15,4 +15,5 @@ func NewHandlers(client *api.APIClient) *Handlers {
 
 func (h *Handlers) Load(router *gin.Engine) {
 	router.POST("/register", h.RegisterUser)
+	router.DELETE("/delete", h.DeleteUser)
 }
