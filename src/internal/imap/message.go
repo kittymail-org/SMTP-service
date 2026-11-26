@@ -544,3 +544,56 @@ func (s *IMAPSession) Copy(
 		DestUIDs:    destUIDs,
 	}, nil
 }
+
+func (s *IMAPSession) Expunge(w *imapserver.ExpungeWriter, numSet *imap.UIDSet) error {
+	if s.SelectedMailbox == nil {
+		return &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "No mailbox selected",
+		}
+	}
+
+	if err := s.loadAllMessages(); err != nil {
+		return err
+	}
+
+	deleted := 0
+
+	for i := 0; i < len(s.messageCache); i++ {
+		msg := s.messageCache[i]
+
+		if !slices.Contains(msg.Flags, `\Deleted`) {
+			continue
+		}
+
+		if numSet != nil && !numSet.Contains(imap.UID(msg.UID)) {
+			continue
+		}
+
+		if err := s.API.DeleteMessage(int(msg.ID)); err != nil {
+			log.Printf("Failed to expunge message %d: %v", msg.ID, err)
+
+			s.resetMessageCache()
+			return err
+		}
+
+		seqNum := uint32(i + 1 - deleted)
+
+		if err := w.WriteExpunge(seqNum); err != nil {
+			s.resetMessageCache()
+			return err
+		}
+
+		deleted++
+	}
+
+	if deleted == 0 {
+		return nil
+	}
+
+	s.SelectedMailbox.Messages -= uint32(deleted)
+	s.resetMessageCache()
+
+	return nil
+}
