@@ -162,3 +162,23 @@ func (c *APIClient) CopyMessage(messageID int, sourceMailboxID int, recieverMail
 
 	return nil
 }
+
+func (c *APIClient) DeleteMessage(messageID int) error {
+	statusCode, err := c.DoRequest(http.MethodDelete, "/mail/delete/"+strconv.Itoa(messageID), nil, nil, nil)
+
+	if err != nil {
+		log.Printf("Delete Message API request failed: %v", err)
+		return err
+	}
+
+	if statusCode != http.StatusAccepted {
+		if statusCode == http.StatusNotFound {
+			return nil
+		}
+
+		log.Printf("Delete Message API returned unexpected status: %v", statusCode)
+		return errors.New("Delete Message API returned unexpected status")
+	}
+
+	return nil
+}
