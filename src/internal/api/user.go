@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 func (c *APIClient) Register(username string, password []byte) error {
@@ -54,4 +55,18 @@ func (c *APIClient) Login(username string, password []byte) (int, error) {
 	}
 
 	return resp.ID, nil
+}
+
+func (c *APIClient) DeleteUser(userID int) error {
+	statusCode, err := c.DoRequest(http.MethodDelete, "/user/delete/"+strconv.Itoa(userID), nil, nil, nil)
+
+	if err != nil {
+		return err
+	}
+
+	if statusCode != http.StatusAccepted {
+		return errors.New("Register API returned unexpected status")
+	}
+
+	return nil
 }
