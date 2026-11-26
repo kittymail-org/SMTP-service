@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"reflect"
 	"testing"
+	"time"
 
 	"kittymail.org/imap-smtp/internal/testutil"
 )
@@ -51,5 +53,35 @@ func TestAPICreateMessageWithMailbox(t *testing.T) {
 
 	if err != nil {
 		t.Fatalf("Expected no response, got %v", err)
+	}
+}
+
+func TestAPIGetScheduledMessages(t *testing.T) {
+	scheduledAt := time.Now().Add(time.Minute).Round(0)
+	testData := []Message{{
+		ID:          0,
+		UID:         1,
+		From:        "test1",
+		To:          []string{"test2"},
+		Raw:         []byte("This is some test message"),
+		Flags:       []string{},
+		ScheduledAt: &scheduledAt,
+	}}
+
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/mail/scheduled-mails/1",
+	})
+
+	client := NewAPIClient(server.URL)
+
+	messages, err := client.GetScheduledMessages(1)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if !reflect.DeepEqual(messages, testData) {
+		t.Fatalf("Expected %v, got %v", testData, messages)
 	}
 }

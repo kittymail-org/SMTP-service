@@ -73,6 +73,28 @@ func (c *APIClient) CreateMessageWithMailbox(from string, mailbox int, to []stri
 	return resp.UID, resp.MailboxID, nil
 }
 
+func (c *APIClient) GetMessages(userID int, mailbox int, offset int, limit int) ([]Message, error) {
+	var resp []Message
+
+	statusCode, err := c.DoRequest(http.MethodGet, "/mail/list/"+strconv.Itoa(mailbox)+"/"+strconv.Itoa(offset)+"/"+strconv.Itoa(limit), nil, nil, &resp)
+
+	if err != nil {
+		log.Printf("Get Messages API request failed: %v", err)
+		return nil, err
+	}
+
+	if statusCode != http.StatusOK {
+		if statusCode == http.StatusNotFound {
+			return nil, errors.New("Mailbox with that ID not found")
+		}
+
+		log.Printf("Get Messages API returned unexpected status: %v", statusCode)
+		return nil, errors.New("Get Messages API returned unexpected status")
+	}
+
+	return resp, nil
+}
+
 func (c *APIClient) GetScheduledMessages(limit int) ([]Message, error) {
 	var resp []Message
 	statusCode, err := c.DoRequest(http.MethodGet, "/mail/scheduled-mails/"+strconv.Itoa(limit), nil, nil, &resp)
