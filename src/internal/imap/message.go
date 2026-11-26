@@ -4,8 +4,11 @@ import (
 	"errors"
 	"io"
 	"log"
+	"slices"
+	"strings"
 
 	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapserver"
 	"kittymail.org/imap-smtp/internal/api"
 )
 
@@ -188,4 +191,207 @@ func (s *IMAPSession) Append(mailbox string, r imap.LiteralReader, options *imap
 	}
 
 	return &imap.AppendData{UID: imap.UID(UID), UIDValidity: uint32(MailboxID)}, nil
+}
+
+func (s *IMAPSession) Fetch(
+	w *imapserver.FetchWriter,
+	numSet imap.NumSet,
+	options *imap.FetchOptions,
+) error {
+	if s.SelectedMailbox == nil {
+		return &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "No mailbox selected",
+		}
+	}
+
+	if err := s.loadForNumSet(numSet); err != nil {
+		log.Printf("Fetch command failed: %v", err)
+		return err
+	}
+
+	for i, msg := range s.messageCache {
+		seqNum := uint32(i + 1)
+
+		if !s.messageMatchesNumSet(numSet, seqNum, msg.UID) {
+			continue
+		}
+
+		resp := w.CreateMessage(seqNum)
+
+		if options.UID {
+			resp.WriteUID(imap.UID(msg.UID))
+		}
+
+		if options.Flags {
+			flags := make([]imap.Flag, len(msg.Flags))
+
+			for i, flag := range msg.Flags {
+				flags[i] = imap.Flag(flag)
+			}
+
+			resp.WriteFlags(flags)
+		}
+
+		if options.RFC822Size {
+			resp.WriteRFC822Size(int64(len(msg.Raw)))
+		}
+
+		if options.InternalDate && msg.CreatedAt != nil {
+			resp.WriteInternalDate(*msg.CreatedAt)
+		}
+
+		for _, section := range options.BodySection {
+			if len(section.Part) == 0 &&
+				section.Specifier == imap.PartSpecifierNone &&
+				section.Partial == nil {
+
+				bodyWriter := resp.WriteBodySection(
+					section,
+					int64(len(msg.Raw)),
+				)
+
+				if _, err := bodyWriter.Write(msg.Raw); err != nil {
+					bodyWriter.Close()
+					return err
+				}
+
+				if err := bodyWriter.Close(); err != nil {
+					return err
+				}
+			}
+		}
+
+		if err := resp.Close(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func matchesSeqNum(sets []imap.SeqSet, seqNum uint32) bool {
+	if len(sets) == 0 {
+		return true
+	}
+
+	for _, set := range sets {
+		if set.Contains(seqNum) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func matchesUID(sets []imap.UIDSet, uid uint32) bool {
+	if len(sets) == 0 {
+		return true
+	}
+
+	for _, set := range sets {
+		if set.Contains(imap.UID(uid)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (s *IMAPSession) Search(kind imapserver.NumKind, criteria *imap.SearchCriteria, options *imap.SearchOptions) (*imap.SearchData, error) {
+	if s.SelectedMailbox == nil {
+		return nil, &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "No mailbox selected",
+		}
+	}
+
+	if err := s.loadAllMessages(); err != nil {
+		log.Printf("Search command failed: %v", err)
+		return nil, err
+	}
+
+	result := &imap.SearchData{}
+	var matched imap.SeqSet
+
+	for i, msg := range s.messageCache {
+		seqNum := uint32(i + 1)
+		matches := true
+
+		if !matchesSeqNum(criteria.SeqNum, seqNum) {
+			matches = false
+		}
+
+		if !matchesUID(criteria.UID, msg.UID) {
+			matches = false
+		}
+
+		for _, flag := range criteria.Flag {
+			if !slices.Contains(msg.Flags, string(flag)) {
+				matches = false
+				break
+			}
+		}
+
+		for _, flag := range criteria.NotFlag {
+			if slices.Contains(msg.Flags, string(flag)) {
+				matches = false
+				break
+			}
+		}
+
+		if msg.CreatedAt != nil {
+			if !criteria.Since.IsZero() &&
+				msg.CreatedAt.Before(criteria.Since) {
+				matches = false
+			}
+
+			if !criteria.Before.IsZero() &&
+				!msg.CreatedAt.Before(criteria.Before) {
+				matches = false
+			}
+		}
+
+		size := int64(len(msg.Raw))
+
+		if criteria.Larger > 0 && size <= criteria.Larger {
+			matches = false
+		}
+
+		if criteria.Smaller > 0 && size >= criteria.Smaller {
+			matches = false
+		}
+
+		raw := strings.ToLower(string(msg.Raw))
+
+		for _, keyword := range criteria.Body {
+			if !strings.Contains(raw, strings.ToLower(keyword)) {
+				matches = false
+				break
+			}
+		}
+
+		for _, keyword := range criteria.Text {
+			if !strings.Contains(raw, strings.ToLower(keyword)) {
+				matches = false
+				break
+			}
+		}
+
+		if !matches {
+			continue
+		}
+
+		if kind == imapserver.NumKindUID {
+			matched.AddNum(msg.UID)
+		} else {
+			matched.AddNum(seqNum)
+		}
+	}
+
+	result.All = matched
+
+	return result, nil
 }
