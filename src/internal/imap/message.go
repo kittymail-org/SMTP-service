@@ -472,3 +472,75 @@ func (s *IMAPSession) Search(kind imapserver.NumKind, criteria *imap.SearchCrite
 
 	return result, nil
 }
+
+func (s *IMAPSession) Copy(
+	numSet imap.NumSet,
+	dest string,
+) (*imap.CopyData, error) {
+	if s.SelectedMailbox == nil {
+		return nil, &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "No mailbox selected",
+		}
+	}
+
+	if err := s.loadForNumSet(numSet); err != nil {
+		return nil, err
+	}
+
+	var destMailbox *Mailbox
+
+	for i := range s.Mailboxes {
+		if s.Mailboxes[i].Name == dest {
+			destMailbox = &s.Mailboxes[i]
+			break
+		}
+	}
+
+	if destMailbox == nil {
+		return nil, &imap.Error{
+			Type: imap.StatusResponseTypeNo,
+			Code: imap.ResponseCodeTryCreate,
+			Text: "Destination mailbox does not exist",
+		}
+	}
+
+	var sourceUIDs imap.UIDSet
+	var destUIDs imap.UIDSet
+
+	for i := range s.messageCache {
+		msg := &s.messageCache[i]
+		seqNum := uint32(i + 1)
+
+		if !s.messageMatchesNumSet(numSet, seqNum, msg.UID) {
+			continue
+		}
+
+		newUID, _, err := s.API.CreateMessageWithMailbox(
+			s.User.Name,
+			int(destMailbox.ID),
+			msg.To,
+			msg.Raw,
+			msg.Flags,
+		)
+
+		if err != nil {
+			log.Printf("Copy failed for message %d: %v", msg.ID, err)
+			return nil, err
+		}
+
+		sourceUIDs.AddNum(imap.UID(msg.UID))
+		destUIDs.AddNum(imap.UID(newUID))
+	}
+
+	if destMailbox.ID == s.SelectedMailbox.ID {
+		s.resetMessageCache()
+	}
+
+	return &imap.CopyData{
+		UIDValidity: destMailbox.ID,
+		SourceUIDs:  sourceUIDs,
+		DestUIDs:    destUIDs,
+	}, nil
+}
