@@ -126,3 +126,45 @@ func TestIMAPUnauthenticatedList(t *testing.T) {
 		t.Fatalf("Expected authentication error, got %v", err)
 	}
 }
+
+func TestIMAPSelect(t *testing.T) {
+	testData := struct {
+		ID   uint32
+		Name string
+	}{1, "Test"}
+
+	client := api.NewAPIClient("")
+
+	session := NewIMAPSession(client)
+	session.Mailboxes = []Mailbox{{
+		ID:   testData.ID,
+		Name: testData.Name,
+	}}
+
+	data, err := session.Select(testData.Name, &imap.SelectOptions{})
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if data.UIDValidity != testData.ID {
+		t.Fatalf("Expected UIDValidity %v, got %v", testData.ID, data.UIDValidity)
+	}
+}
+
+func TestIMAPUnselect(t *testing.T) {
+	client := api.NewAPIClient("")
+
+	session := NewIMAPSession(client)
+	session.SelectedMailbox = &Mailbox{ID: 1}
+
+	err := session.Unselect()
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if session.SelectedMailbox != nil {
+		t.Fatalf("Expected session.SelectedMailbox to be nil, got %v", session.SelectedMailbox)
+	}
+}

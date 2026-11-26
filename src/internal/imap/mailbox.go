@@ -216,3 +216,42 @@ func (s *IMAPSession) Status(mailbox string, options *imap.StatusOptions) (*imap
 		Text: "Mailbox with that name not found",
 	}
 }
+
+func (s *IMAPSession) Select(mailbox string, options *imap.SelectOptions) (*imap.SelectData, error) {
+	s.resetMessageCache()
+	if reflect.DeepEqual(s.Mailboxes, []Mailbox{}) {
+		err := s.fetchUserMailboxes()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	for i, m := range s.Mailboxes {
+		if m.Name == mailbox {
+			s.SelectedMailbox = &s.Mailboxes[i]
+			break
+		}
+	}
+
+	if s.SelectedMailbox == nil {
+		return nil, &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeNonExistent,
+			Text: "Mailbox of that name not found",
+		}
+	}
+
+	return &imap.SelectData{
+		Flags:          []imap.Flag{},
+		PermanentFlags: []imap.Flag{},
+
+		NumMessages: s.SelectedMailbox.Messages,
+		UIDNext:     imap.UID(s.SelectedMailbox.UIDNext),
+		UIDValidity: s.SelectedMailbox.ID,
+	}, nil
+}
+
+func (s *IMAPSession) Unselect() error {
+	s.SelectedMailbox = nil
+	return nil
+}

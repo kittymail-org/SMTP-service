@@ -11,8 +11,9 @@ type IMAPSession struct {
 
 	API *api.APIClient
 
-	User      *User
-	Mailboxes []Mailbox
+	User            *User
+	Mailboxes       []Mailbox
+	SelectedMailbox *Mailbox
 }
 
 func NewIMAPSession(api *api.APIClient) *IMAPSession {
