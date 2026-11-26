@@ -91,3 +91,38 @@ func (s *IMAPSession) Create(mailbox string, options *imap.CreateOptions) error 
 
 	return nil
 }
+
+func (s *IMAPSession) Rename(mailbox string, newName string, options *imap.RenameOptions) error {
+	var selectedMailbox *Mailbox
+	selectedMailbox = nil
+
+	if reflect.DeepEqual(s.Mailboxes, []Mailbox{}) {
+		err := s.fetchUserMailboxes()
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, m := range s.Mailboxes {
+		if m.Name == mailbox {
+			selectedMailbox = &m
+			break
+		}
+	}
+
+	if selectedMailbox == nil {
+		return &imap.Error{
+			Type: imap.StatusResponseTypeBad,
+			Code: imap.ResponseCodeCannot,
+			Text: "Mailbox of that name not found",
+		}
+	}
+
+	err := s.API.RenameMailbox(uint(selectedMailbox.ID), newName)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
