@@ -136,3 +136,29 @@ func (c *APIClient) GetScheduledMessages(limit int) ([]Message, error) {
 
 	return resp, nil
 }
+
+func (c *APIClient) CopyMessage(messageID int, sourceMailboxID int, recieverMailboxID int) error {
+	req := struct {
+		MessageID  int `json:"mail_id"`
+		SourceID   int `json:"current_mailbox_id"`
+		RecieverID int `json:"reciving_mailbox_id"`
+	}{messageID, sourceMailboxID, recieverMailboxID}
+
+	statusCode, err := c.DoRequest(http.MethodPost, "/mailbox/copy-mail", nil, req, nil)
+
+	if err != nil {
+		log.Printf("Copy Message API request failed: %v", err)
+		return err
+	}
+
+	if statusCode != http.StatusCreated {
+		if statusCode == http.StatusNotFound {
+			return errors.New("Message or Mailbox with that ID not found")
+		}
+
+		log.Printf("Copy Message API returned unexpected status: %v", statusCode)
+		return errors.New("Copy Message API returned unexpected status")
+	}
+
+	return nil
+}
