@@ -1,6 +1,7 @@
 package smtp
 
 import (
+	"bytes"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -76,4 +77,30 @@ func TestSMTPReset(t *testing.T) {
 	if !reflect.DeepEqual(session.To, []string{}) {
 		t.Fatalf("Expected session.To to be empty, got %v", session.To)
 	}
+}
+
+func TestSMTPData(t *testing.T) {
+	testData := struct {
+		From  string   `json:"from"`
+		To    []string `json:"to"`
+		Raw   []byte   `json:"raw"`
+		Flags []string `json:"flags"`
+	}{"test1", []string{"test2"}, []byte("From: test1@example.com\r\nTo: test2@example.com\r\nSubject: Test Message\r\n\r\nThis is some test message"), []string{}}
+
+	server := testutil.NewTestServer(t, http.StatusOK, nil, testutil.RequestExpectation{
+		Method: http.MethodPost,
+		Path:   "/mail/create-by-adress",
+		Body:   testData,
+	})
+
+	client := api.NewAPIClient(server.URL)
+
+	session := SMTPSession{API: client, User: &User{ID: 1, Name: testData.From}, From: testData.From, To: testData.To}
+
+	err := session.Data(bytes.NewReader(testData.Raw))
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
 }
