@@ -2,8 +2,10 @@ package imap
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 
+	"github.com/emersion/go-imap/v2"
 	"kittymail.org/imap-smtp/internal/api"
 	"kittymail.org/imap-smtp/internal/testutil"
 )
@@ -53,5 +55,74 @@ func TestIMAPRename(t *testing.T) {
 
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
+	}
+}
+
+func TestIMAPList(t *testing.T) {
+	testData := struct {
+		Owner uint
+	}{1}
+
+	server := testutil.NewTestServer(t, http.StatusOK, nil, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/mailbox/list/" + strconv.Itoa(int(testData.Owner)),
+	})
+
+	client := api.NewAPIClient(server.URL)
+
+	session := NewIMAPSession(client)
+	session.User = &User{ID: testData.Owner}
+
+	err := session.List(nil, "", []string{"*"}, nil)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+}
+
+func TestIMAPStatus(t *testing.T) {
+	testData := struct {
+		ID          uint32 `json:"id"`
+		Owner       uint32 `json:"owner_id"`
+		Name        string `json:"name"`
+		UIDNext     uint32 `json:"uidnext"`
+		UIDValidity uint32 `json:"uidvalidity"`
+	}{}
+
+	client := api.NewAPIClient("")
+
+	session := NewIMAPSession(client)
+	session.Mailboxes = []Mailbox{{
+		ID:      testData.ID,
+		Name:    testData.Name,
+		UIDNext: testData.UIDNext,
+	}}
+
+	data, err := session.Status(testData.Name, &imap.StatusOptions{
+		NumMessages: true,
+	})
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if data.Mailbox != testData.Name {
+		t.Errorf("Expected mailbox %v, got %v", testData.Name, data.Mailbox)
+	}
+
+	if data.NumMessages == nil || *data.NumMessages != 0 {
+		t.Errorf("Expected NumMessages 0, got %v", data.NumMessages)
+	}
+}
+
+func TestIMAPUnauthenticatedList(t *testing.T) {
+	client := api.NewAPIClient("")
+
+	session := &IMAPSession{API: client}
+
+	err := session.List(nil, "", []string{"*"}, nil)
+
+	if err == nil {
+		t.Fatalf("Expected authentication error, got %v", err)
 	}
 }
