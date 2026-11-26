@@ -73,6 +73,31 @@ func (c *APIClient) CreateMessageWithMailbox(from string, mailbox int, to []stri
 	return resp.UID, resp.MailboxID, nil
 }
 
+func (c *APIClient) SetMessageFlags(messageID int, mailboxID int, flags []string) error {
+	req := struct {
+		Flags     []string `json:"flags"`
+		MailID    int      `json:"mail_id"`
+		MailboxID int      `json:"mailbox_id"`
+	}{flags, messageID, mailboxID}
+	statusCode, err := c.DoRequest(http.MethodPatch, "/mail/set-flags", nil, req, nil)
+
+	if err != nil {
+		log.Printf("Set Message Flags API request failed: %v", err)
+		return err
+	}
+
+	if statusCode != http.StatusAccepted {
+		if statusCode == http.StatusNotFound {
+			return errors.New("Message or Mailbox with that ID not found")
+		}
+
+		log.Printf("Set Message Flags API returned unexpected status: %v", statusCode)
+		return errors.New("Set Message Flags API returned unexpected status")
+	}
+
+	return nil
+}
+
 func (c *APIClient) GetMessages(userID int, mailbox int, offset int, limit int) ([]Message, error) {
 	var resp []Message
 

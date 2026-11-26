@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"kittymail.org/imap-smtp/internal/testutil"
 )
 
@@ -53,6 +54,28 @@ func TestAPICreateMessageWithMailbox(t *testing.T) {
 
 	if err != nil {
 		t.Fatalf("Expected no response, got %v", err)
+	}
+}
+
+func TestAPISetMessageFlags(t *testing.T) {
+	testData := struct {
+		Flags     []string `json:"flags"`
+		MessageID int      `json:"mail_id"`
+		MailboxID int      `json:"mailbox_id"`
+	}{[]string{string(imap.FlagSeen)}, 1, 1}
+
+	server := testutil.NewTestServer(t, http.StatusAccepted, nil, testutil.RequestExpectation{
+		Method: http.MethodPatch,
+		Path:   "/mail/set-flags",
+		Body:   testData,
+	})
+
+	client := NewAPIClient(server.URL)
+
+	err := client.SetMessageFlags(testData.MessageID, testData.MailboxID, testData.Flags)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
 	}
 }
 
