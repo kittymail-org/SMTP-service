@@ -13,4 +13,6 @@ func NewHandlers(client *api.APIClient) *Handlers {
 	return &Handlers{API: client}
 }
 
-func (h *Handlers) Load(router *gin.Engine) {}
+func (h *Handlers) Load(router *gin.Engine) {
+	router.POST("/register", h.RegisterUser)
+}
