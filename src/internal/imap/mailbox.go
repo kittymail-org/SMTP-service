@@ -255,3 +255,25 @@ func (s *IMAPSession) Unselect() error {
 	s.SelectedMailbox = nil
 	return nil
 }
+
+func (s *IMAPSession) Delete(mailbox string) error {
+	if reflect.DeepEqual(s.Mailboxes, []Mailbox{}) {
+		err := s.fetchUserMailboxes()
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, m := range s.Mailboxes {
+		if m.Name == mailbox {
+			err := s.API.DeleteMailbox(uint(m.ID))
+			if err != nil {
+				return err
+			}
+
+			break
+		}
+	}
+
+	return nil
+}

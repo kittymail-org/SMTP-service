@@ -168,3 +168,29 @@ func TestIMAPUnselect(t *testing.T) {
 		t.Fatalf("Expected session.SelectedMailbox to be nil, got %v", session.SelectedMailbox)
 	}
 }
+
+func TestIMAPDelete(t *testing.T) {
+	testData := struct {
+		ID   uint32 `json:"id"`
+		Name string `json:"name"`
+	}{1, "Test"}
+
+	server := testutil.NewTestServer(t, http.StatusAccepted, nil, testutil.RequestExpectation{
+		Method: http.MethodDelete,
+		Path:   "/mailbox/delete/" + strconv.Itoa(int(testData.ID)),
+	})
+
+	client := api.NewAPIClient(server.URL)
+
+	session := NewIMAPSession(client)
+	session.Mailboxes = []Mailbox{{
+		ID:   testData.ID,
+		Name: testData.Name,
+	}}
+
+	err := session.Delete(testData.Name)
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+}
