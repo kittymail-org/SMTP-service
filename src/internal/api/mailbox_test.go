@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+	"reflect"
+	"strconv"
 	"testing"
 
 	"kittymail.org/imap-smtp/internal/testutil"
@@ -48,4 +50,57 @@ func TestAPIRenameMailbox(t *testing.T) {
 		t.Fatalf("expected no error, got %v", err)
 	}
 
+}
+
+func TestAPIGetMailboxes(t *testing.T) {
+	testData := []Mailbox{
+		{ID: 1, Name: "INBOX", Delimeter: '/', UIDNext: 1},
+		{ID: 2, Name: "Spam", Delimeter: '/', UIDNext: 1},
+	}
+	testResponse := []struct {
+		ID      uint32   `json:"id"`
+		Owner   uint32   `json:"owner_id"`
+		Name    string   `json:"name"`
+		Flags   []string `json:"flags"`
+		UIDNext uint32   `json:"uidnext"`
+	}{
+		{testData[0].ID, testData[0].ID, testData[0].Name, []string{}, testData[0].UIDNext},
+		{testData[1].ID, testData[0].ID, testData[1].Name, []string{}, testData[1].UIDNext},
+	}
+
+	server := testutil.NewTestServer(t, http.StatusOK, testData, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/mailbox/list/" + strconv.Itoa(int(testResponse[0].Owner)),
+	})
+
+	client := NewAPIClient(server.URL)
+
+	mailboxes, err := client.GetMailboxes(int(testResponse[0].Owner))
+
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if !reflect.DeepEqual(mailboxes, testData) {
+		t.Fatalf("Expected client response %v, got %v", testData, mailboxes)
+	}
+}
+
+func TestAPIGetEmptyMailboxes(t *testing.T) {
+	server := testutil.NewTestServer(t, http.StatusOK, []Mailbox{}, testutil.RequestExpectation{
+		Method: http.MethodGet,
+		Path:   "/mailbox/list/1",
+	})
+
+	client := NewAPIClient(server.URL)
+
+	mailboxes, err := client.GetMailboxes(1)
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if !reflect.DeepEqual(mailboxes, []Mailbox{}) {
+		t.Fatalf("Expected empty response %v, got %v", []Mailbox{}, mailboxes)
+	}
 }
